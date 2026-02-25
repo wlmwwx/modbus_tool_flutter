@@ -52,6 +52,7 @@ class UdpTransport extends ModbusTransport {
     _remotePort = null;
     _failPending('Disconnected');
     _connectionController.add(false);
+    _connectionController.close();
   }
 
   @override
@@ -147,6 +148,7 @@ class UdpServerTransport extends ModbusServerTransport {
     _subscription = null;
     _socket?.close();
     _socket = null;
+    _requestController.close();
   }
 
   @override

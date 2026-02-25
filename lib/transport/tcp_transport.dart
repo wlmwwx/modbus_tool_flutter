@@ -61,6 +61,7 @@ class TcpTransport extends ModbusTransport {
     _resetBuffer();
     _failPending('Disconnected');
     _connectionController.add(false);
+    _connectionController.close();
   }
 
   @override
@@ -221,6 +222,7 @@ class TcpServerTransport extends ModbusServerTransport {
 
     await _serverSocket?.close();
     _serverSocket = null;
+    _requestController.close();
   }
 
   @override

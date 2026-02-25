@@ -4,7 +4,6 @@ import '../models/slave_config.dart';
 import '../models/register_data.dart';
 import '../models/log_entry.dart';
 import '../services/modbus_slave.dart';
-import '../services/modbus_master.dart' show AduType;
 import '../transport/modbus_transport.dart';
 import 'connection_provider.dart';
 import 'log_provider.dart';

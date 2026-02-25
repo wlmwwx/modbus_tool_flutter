@@ -54,7 +54,13 @@ class PollNotifier extends StateNotifier<PollState> {
   PollNotifier(this._ref) : super(const PollState());
 
   /// Initialize the master with the current transport.
+  /// Skips re-initialization if the same transport and ADU type are already set.
   void initMaster(ModbusMaster master) {
+    if (_master != null &&
+        _master!.transport == master.transport &&
+        _master!.aduType == master.aduType) {
+      return;
+    }
     _master = master;
     _master!.onLog = (entry) {
       _ref.read(logProvider.notifier).addEntry(entry);

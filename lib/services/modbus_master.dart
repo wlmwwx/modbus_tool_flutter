@@ -8,7 +8,7 @@ import '../protocol/modbus_exception.dart';
 import '../transport/modbus_transport.dart';
 import '../models/log_entry.dart';
 
-enum AduType { tcp, rtu }
+export '../transport/modbus_transport.dart' show AduType;
 
 class ModbusMaster {
   final ModbusTransport transport;
@@ -137,7 +137,7 @@ class ModbusMaster {
     final Uint8List frame;
     if (aduType == AduType.tcp) {
       frame = ModbusTcpAdu.encode(
-        transactionId: ++_transactionId,
+        transactionId: _transactionId = (_transactionId + 1) & 0xFFFF,
         unitId: slaveId,
         pdu: pdu,
       );

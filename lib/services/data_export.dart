@@ -18,7 +18,8 @@ class DataExport {
     for (final reg in registers) {
       final formatted = ValueFormatter.format(reg.rawValue, reg.format);
       final hex = ValueFormatter.formatHex(reg.rawValue);
-      buffer.writeln('${reg.address},$formatted,$hex,"${reg.alias}"');
+      final safeAlias = reg.alias.replaceAll('"', '""');
+      buffer.writeln('${reg.address},$formatted,$hex,"$safeAlias"');
     }
     await _shareFile(buffer.toString(), '${title}_snapshot.csv');
   }
@@ -33,7 +34,7 @@ class DataExport {
       final hex = entry.data
           .map((b) => b.toRadixString(16).toUpperCase().padLeft(2, '0'))
           .join(' ');
-      final error = entry.errorMessage ?? '';
+      final error = (entry.errorMessage ?? '').replaceAll('"', '""');
       buffer.writeln('$time,$dir,"$hex","$error"');
     }
     await _shareFile(buffer.toString(), 'modbus_log.csv');

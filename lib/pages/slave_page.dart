@@ -6,7 +6,7 @@ import '../models/connection_config.dart';
 import '../models/register_data.dart';
 import '../providers/connection_provider.dart';
 import '../providers/slave_provider.dart';
-import '../services/modbus_master.dart' show AduType;
+import '../utils/adu_type_helper.dart';
 import '../widgets/format_selector.dart';
 import '../widgets/register_table.dart';
 import '../widgets/slave_setup_dialog.dart';
@@ -249,7 +249,7 @@ class _SlavePageState extends ConsumerState<SlavePage>
     final connState = ref.read(connectionProvider);
     final config =
         connState.config ?? const ConnectionConfig(type: ConnectionType.tcp);
-    final aduType = _getAduType(config.type);
+    final aduType = aduTypeFromConnectionType(config.type);
 
     // Create the server transport via connection provider.
     ref.read(connectionProvider.notifier).startAsServer(config).then((_) {
@@ -333,17 +333,6 @@ class _SlavePageState extends ConsumerState<SlavePage>
           );
         },
       );
-    }
-  }
-
-  AduType _getAduType(ConnectionType? type) {
-    switch (type) {
-      case ConnectionType.rtuOverTcp:
-      case ConnectionType.rtuOverUdp:
-      case ConnectionType.ble:
-        return AduType.rtu;
-      default:
-        return AduType.tcp;
     }
   }
 

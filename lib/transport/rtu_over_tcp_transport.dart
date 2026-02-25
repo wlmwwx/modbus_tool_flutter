@@ -67,6 +67,7 @@ class RtuOverTcpTransport extends ModbusTransport {
     _resetBuffer();
     _failPending('Disconnected');
     _connectionController.add(false);
+    _connectionController.close();
   }
 
   @override

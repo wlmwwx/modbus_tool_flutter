@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/log_entry.dart';
@@ -5,6 +7,8 @@ import '../models/log_entry.dart';
 class LogNotifier extends StateNotifier<List<LogEntry>> {
   static const maxEntries = 10000;
   bool _paused = false;
+  final List<LogEntry> _entries = [];
+  Timer? _flushTimer;
 
   LogNotifier() : super([]);
 
@@ -12,17 +16,36 @@ class LogNotifier extends StateNotifier<List<LogEntry>> {
 
   void addEntry(LogEntry entry) {
     if (_paused) return;
-    if (state.length >= maxEntries) {
-      state = [...state.sublist(state.length - maxEntries + 1), entry];
-    } else {
-      state = [...state, entry];
+    _entries.add(entry);
+    if (_entries.length > maxEntries) {
+      _entries.removeRange(0, _entries.length - maxEntries);
+    }
+    // Debounce state updates to batch multiple entries per event loop tick.
+    _flushTimer ??= Timer(Duration.zero, _flush);
+  }
+
+  void _flush() {
+    _flushTimer = null;
+    if (mounted) {
+      state = List.of(_entries);
     }
   }
 
-  void clear() => state = [];
+  void clear() {
+    _entries.clear();
+    _flushTimer?.cancel();
+    _flushTimer = null;
+    state = [];
+  }
 
   void pause() => _paused = true;
   void resume() => _paused = false;
+
+  @override
+  void dispose() {
+    _flushTimer?.cancel();
+    super.dispose();
+  }
 }
 
 final logProvider =

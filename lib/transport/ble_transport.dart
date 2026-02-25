@@ -142,6 +142,10 @@ class BleTransport implements ModbusTransport {
   @override
   Future<void> disconnect() async {
     _frameTimer?.cancel();
+    if (_responseCompleter != null && !_responseCompleter!.isCompleted) {
+      _responseCompleter!.completeError(StateError('Disconnected'));
+      _responseCompleter = null;
+    }
     await _notifySubscription?.cancel();
     _notifySubscription = null;
     if (_device != null) {
@@ -149,6 +153,7 @@ class BleTransport implements ModbusTransport {
     }
     _connected = false;
     _connectionController.add(false);
+    _connectionController.close();
     _device = null;
     _writeChar = null;
     _readChar = null;

@@ -8,6 +8,7 @@ import '../models/register_data.dart';
 import '../providers/connection_provider.dart';
 import '../providers/poll_provider.dart';
 import '../services/modbus_master.dart';
+import '../utils/adu_type_helper.dart';
 import '../widgets/connection_status_bar.dart';
 import '../widgets/format_selector.dart';
 import '../widgets/poll_definition_dialog.dart';
@@ -299,21 +300,10 @@ class _PollPageState extends ConsumerState<PollPage>
       return false;
     }
     final connState = ref.read(connectionProvider);
-    final aduType = _getAduType(connState.config?.type);
+    final aduType = aduTypeFromConnectionType(connState.config?.type);
     final master = ModbusMaster(transport: transport, aduType: aduType);
     ref.read(pollProvider.notifier).initMaster(master);
     return true;
-  }
-
-  AduType _getAduType(ConnectionType? type) {
-    switch (type) {
-      case ConnectionType.rtuOverTcp:
-      case ConnectionType.rtuOverUdp:
-      case ConnectionType.ble:
-        return AduType.rtu;
-      default:
-        return AduType.tcp;
-    }
   }
 
   String _getAddressPrefix(int fc) {

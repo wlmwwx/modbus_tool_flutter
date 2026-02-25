@@ -6,7 +6,6 @@ import '../protocol/modbus_tcp_adu.dart';
 import '../protocol/modbus_rtu_adu.dart';
 import '../transport/modbus_transport.dart';
 import '../models/log_entry.dart';
-import 'modbus_master.dart' show AduType;
 
 // ---------------------------------------------------------------------------
 // ModbusSlave — data store + request processor

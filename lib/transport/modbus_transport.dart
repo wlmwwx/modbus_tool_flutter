@@ -24,6 +24,9 @@ class TransportConfig {
   });
 }
 
+/// ADU framing type: TCP (MBAP header) or RTU (address + CRC16).
+enum AduType { tcp, rtu }
+
 /// Abstract transport interface for Modbus communication.
 ///
 /// Master mode uses [sendAndReceive]. Slave mode uses

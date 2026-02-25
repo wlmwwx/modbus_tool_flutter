@@ -1,13 +1,338 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class PollPage extends StatelessWidget {
+import '../models/connection_config.dart';
+import '../models/poll_definition.dart';
+import '../models/register_data.dart';
+import '../providers/connection_provider.dart';
+import '../providers/poll_provider.dart';
+import '../services/modbus_master.dart';
+import '../widgets/connection_status_bar.dart';
+import '../widgets/format_selector.dart';
+import '../widgets/poll_definition_dialog.dart';
+import '../widgets/register_table.dart';
+import '../widgets/write_dialog.dart';
+
+class PollPage extends ConsumerStatefulWidget {
   const PollPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Poll (Master)')),
-      body: const Center(child: Text('Poll Page')),
+  ConsumerState<PollPage> createState() => _PollPageState();
+}
+
+class _PollPageState extends ConsumerState<PollPage>
+    with TickerProviderStateMixin {
+  TabController? _tabController;
+
+  @override
+  void dispose() {
+    _tabController?.dispose();
+    super.dispose();
+  }
+
+  void _syncTabController(int length) {
+    if (_tabController != null && _tabController!.length == length) return;
+
+    final previousIndex = _tabController?.index ?? 0;
+    _tabController?.dispose();
+
+    if (length == 0) {
+      _tabController = null;
+      return;
+    }
+
+    _tabController = TabController(
+      length: length,
+      vsync: this,
+      initialIndex: previousIndex.clamp(0, length - 1),
     );
+    _tabController!.addListener(() {
+      if (!_tabController!.indexIsChanging) {
+        ref.read(pollProvider.notifier).setActiveDefinition(
+              _tabController!.index,
+            );
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pollState = ref.watch(pollProvider);
+    final definitions = pollState.definitions;
+
+    _syncTabController(definitions.length);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Poll (Master)'),
+        bottom: definitions.isEmpty || _tabController == null
+            ? null
+            : TabBar(
+                controller: _tabController,
+                isScrollable: true,
+                tabs: [
+                  for (final def in definitions)
+                    Tab(
+                      text: def.name.isEmpty
+                          ? 'ID:${def.slaveId} FC:${def.functionCode.toString().padLeft(2, '0')}'
+                          : def.name,
+                    ),
+                ],
+              ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.add),
+            tooltip: 'Add poll definition',
+            onPressed: () async {
+              final def = await PollDefinitionDialog.show(context);
+              if (def != null) {
+                ref.read(pollProvider.notifier).addDefinition(def);
+              }
+            },
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          const ConnectionStatusBar(),
+          Expanded(
+            child: definitions.isEmpty || _tabController == null
+                ? const Center(
+                    child: Text('Tap + to add a poll definition'),
+                  )
+                : TabBarView(
+                    controller: _tabController,
+                    children: definitions
+                        .map((def) => _buildDefinitionView(def, pollState))
+                        .toList(),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDefinitionView(PollDefinition def, PollState pollState) {
+    final registers = pollState.registerData[def.id] ?? [];
+    final isPolling = pollState.isPolling[def.id] ?? false;
+    final txCount = pollState.txCount[def.id] ?? 0;
+    final errCount = pollState.errCount[def.id] ?? 0;
+
+    return Column(
+      children: [
+        // Definition info bar
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'ID:${def.slaveId}  '
+                  'FC:${def.functionCode.toString().padLeft(2, '0')}  '
+                  'Addr:${def.startAddress}  '
+                  'Qty:${def.quantity}  '
+                  'Rate:${def.pollIntervalMs}ms',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        fontFamily: 'monospace',
+                      ),
+                ),
+              ),
+              // Edit definition
+              IconButton(
+                icon: const Icon(Icons.edit, size: 18),
+                tooltip: 'Edit definition',
+                onPressed: () async {
+                  final updated =
+                      await PollDefinitionDialog.show(context, existing: def);
+                  if (updated != null) {
+                    ref.read(pollProvider.notifier).updateDefinition(updated);
+                  }
+                },
+                visualDensity: VisualDensity.compact,
+              ),
+              // Delete definition
+              IconButton(
+                icon: const Icon(Icons.delete_outline, size: 18),
+                tooltip: 'Remove definition',
+                onPressed: () {
+                  ref.read(pollProvider.notifier).removeDefinition(def.id);
+                },
+                visualDensity: VisualDensity.compact,
+              ),
+            ],
+          ),
+        ),
+
+        // Register table
+        Expanded(
+          child: RegisterTable(
+            registers: registers,
+            addressPrefix: _getAddressPrefix(def.functionCode),
+            onTap: (index) => _showWriteDialog(def, registers, index),
+            onLongPress: (index) {
+              if (index < registers.length) {
+                FormatSelector.show(
+                  context,
+                  currentFormat: registers[index].format,
+                  onFormatChanged: (format) => ref
+                      .read(pollProvider.notifier)
+                      .updateFormat(def.id, index, format),
+                );
+              }
+            },
+          ),
+        ),
+
+        // Bottom control bar
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          color: Theme.of(context).colorScheme.surfaceContainerLow,
+          child: Row(
+            children: [
+              Text(
+                'Tx: $txCount',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(width: 16),
+              Text(
+                'Err: $errCount',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: errCount > 0 ? Colors.red : null,
+                    ),
+              ),
+              const Spacer(),
+              IconButton(
+                icon: Icon(isPolling ? Icons.pause : Icons.play_arrow),
+                tooltip: isPolling ? 'Stop polling' : 'Start polling',
+                onPressed: () {
+                  if (isPolling) {
+                    ref.read(pollProvider.notifier).stopPolling(def.id);
+                  } else {
+                    _startPolling(def.id);
+                  }
+                },
+              ),
+              IconButton(
+                icon: const Icon(Icons.refresh),
+                tooltip: 'Single Read',
+                onPressed: () => _singleRead(def.id),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _startPolling(String defId) {
+    if (!_ensureMaster()) return;
+    ref.read(pollProvider.notifier).startPolling(defId);
+  }
+
+  void _singleRead(String defId) {
+    if (!_ensureMaster()) return;
+    ref.read(pollProvider.notifier).singleRead(defId);
+  }
+
+  /// Initialize the ModbusMaster on the poll provider if a transport is
+  /// available. Returns true if ready, false otherwise (shows a SnackBar).
+  bool _ensureMaster() {
+    final connNotifier = ref.read(connectionProvider.notifier);
+    final transport = connNotifier.clientTransport;
+    if (transport == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Not connected')),
+      );
+      return false;
+    }
+    final connState = ref.read(connectionProvider);
+    final aduType = _getAduType(connState.config?.type);
+    final master = ModbusMaster(transport: transport, aduType: aduType);
+    ref.read(pollProvider.notifier).initMaster(master);
+    return true;
+  }
+
+  AduType _getAduType(ConnectionType? type) {
+    switch (type) {
+      case ConnectionType.rtuOverTcp:
+      case ConnectionType.rtuOverUdp:
+      case ConnectionType.ble:
+        return AduType.rtu;
+      default:
+        return AduType.tcp;
+    }
+  }
+
+  String _getAddressPrefix(int fc) {
+    switch (fc) {
+      case 1:
+        return '0'; // Coils
+      case 2:
+        return '1'; // Discrete Inputs
+      case 3:
+        return '4'; // Holding Registers
+      case 4:
+        return '3'; // Input Registers
+      default:
+        return '';
+    }
+  }
+
+  Future<void> _showWriteDialog(
+    PollDefinition def,
+    List<RegisterValue> registers,
+    int index,
+  ) async {
+    if (index >= registers.length) return;
+    final reg = registers[index];
+    final isCoil = def.functionCode == 1;
+
+    // Only allow writes for writable function codes (FC01 coils, FC03 holding).
+    if (def.functionCode != 1 && def.functionCode != 3) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('This register type is read-only')),
+      );
+      return;
+    }
+
+    final result = await WriteDialog.show(
+      context,
+      slaveId: def.slaveId,
+      address: reg.address,
+      currentValue: reg.rawValue,
+      isCoil: isCoil,
+    );
+    if (result == null) return;
+    if (!mounted) return;
+
+    if (!_ensureMaster()) return;
+
+    try {
+      if (isCoil) {
+        await ref.read(pollProvider.notifier).writeCoil(
+              slaveId: def.slaveId,
+              address: reg.address,
+              value: result.value != 0,
+            );
+      } else if (result.useMultipleWrite) {
+        await ref.read(pollProvider.notifier).writeMultipleRegisters(
+              slaveId: def.slaveId,
+              startAddress: reg.address,
+              values: [result.value],
+            );
+      } else {
+        await ref.read(pollProvider.notifier).writeRegister(
+              slaveId: def.slaveId,
+              address: reg.address,
+              value: result.value,
+            );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Write failed: $e')),
+        );
+      }
+    }
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../l10n/l10n.dart';
 import '../models/connection_config.dart';
 import '../models/poll_definition.dart';
 import '../models/register_data.dart';
@@ -59,6 +60,7 @@ class _PollPageState extends ConsumerState<PollPage>
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final pollState = ref.watch(pollProvider);
     final definitions = pollState.definitions;
 
@@ -66,7 +68,7 @@ class _PollPageState extends ConsumerState<PollPage>
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Poll (Master)'),
+        title: Text(l10n.pollTitle),
         bottom: definitions.isEmpty || _tabController == null
             ? null
             : TabBar(
@@ -84,12 +86,12 @@ class _PollPageState extends ConsumerState<PollPage>
         actions: [
           IconButton(
             icon: const Icon(Icons.file_download),
-            tooltip: 'Export CSV',
+            tooltip: l10n.exportCsv,
             onPressed: () => _exportCurrentRegisters(),
           ),
           IconButton(
             icon: const Icon(Icons.show_chart),
-            tooltip: 'Real-time chart',
+            tooltip: l10n.realtimeChart,
             onPressed: () {
               Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const ChartPage()),
@@ -98,7 +100,7 @@ class _PollPageState extends ConsumerState<PollPage>
           ),
           IconButton(
             icon: const Icon(Icons.add),
-            tooltip: 'Add poll definition',
+            tooltip: l10n.addDefinition,
             onPressed: () async {
               final def = await PollDefinitionDialog.show(context);
               if (def != null) {
@@ -113,8 +115,8 @@ class _PollPageState extends ConsumerState<PollPage>
           const ConnectionStatusBar(),
           Expanded(
             child: definitions.isEmpty || _tabController == null
-                ? const Center(
-                    child: Text('Tap + to add a poll definition'),
+                ? Center(
+                    child: Text(l10n.tapToAdd),
                   )
                 : TabBarView(
                     controller: _tabController,
@@ -129,6 +131,7 @@ class _PollPageState extends ConsumerState<PollPage>
   }
 
   Widget _buildDefinitionView(PollDefinition def, PollState pollState) {
+    final l10n = context.l10n;
     final registers = pollState.registerData[def.id] ?? [];
     final isPolling = pollState.isPolling[def.id] ?? false;
     final txCount = pollState.txCount[def.id] ?? 0;
@@ -156,7 +159,7 @@ class _PollPageState extends ConsumerState<PollPage>
               // Edit definition
               IconButton(
                 icon: const Icon(Icons.edit, size: 18),
-                tooltip: 'Edit definition',
+                tooltip: l10n.editDefinition,
                 onPressed: () async {
                   final updated =
                       await PollDefinitionDialog.show(context, existing: def);
@@ -169,7 +172,7 @@ class _PollPageState extends ConsumerState<PollPage>
               // Delete definition
               IconButton(
                 icon: const Icon(Icons.delete_outline, size: 18),
-                tooltip: 'Remove definition',
+                tooltip: l10n.removeDefinition,
                 onPressed: () {
                   ref.read(pollProvider.notifier).removeDefinition(def.id);
                 },
@@ -206,12 +209,12 @@ class _PollPageState extends ConsumerState<PollPage>
           child: Row(
             children: [
               Text(
-                'Tx: $txCount',
+                l10n.txCount(txCount),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(width: 16),
               Text(
-                'Err: $errCount',
+                l10n.errCount(errCount),
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: errCount > 0 ? Colors.red : null,
                     ),
@@ -219,7 +222,7 @@ class _PollPageState extends ConsumerState<PollPage>
               const Spacer(),
               IconButton(
                 icon: Icon(isPolling ? Icons.pause : Icons.play_arrow),
-                tooltip: isPolling ? 'Stop polling' : 'Start polling',
+                tooltip: isPolling ? l10n.stopPolling : l10n.startPolling,
                 onPressed: () {
                   if (isPolling) {
                     ref.read(pollProvider.notifier).stopPolling(def.id);
@@ -230,7 +233,7 @@ class _PollPageState extends ConsumerState<PollPage>
               ),
               IconButton(
                 icon: const Icon(Icons.refresh),
-                tooltip: 'Single Read',
+                tooltip: l10n.singleRead,
                 onPressed: () => _singleRead(def.id),
               ),
             ],
@@ -246,11 +249,12 @@ class _PollPageState extends ConsumerState<PollPage>
   }
 
   Future<void> _exportCurrentRegisters() async {
+    final l10n = context.l10n;
     final pollState = ref.read(pollProvider);
     final definitions = pollState.definitions;
     if (definitions.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No data to export')),
+        SnackBar(content: Text(l10n.noDataToExport)),
       );
       return;
     }
@@ -260,7 +264,7 @@ class _PollPageState extends ConsumerState<PollPage>
     final registers = pollState.registerData[def.id] ?? [];
     if (registers.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No register data to export')),
+        SnackBar(content: Text(l10n.noRegisterDataToExport)),
       );
       return;
     }
@@ -272,7 +276,7 @@ class _PollPageState extends ConsumerState<PollPage>
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Export failed: $e')),
+          SnackBar(content: Text(l10n.exportFailed(e.toString()))),
         );
       }
     }
@@ -290,7 +294,7 @@ class _PollPageState extends ConsumerState<PollPage>
     final transport = connNotifier.clientTransport;
     if (transport == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Not connected')),
+        SnackBar(content: Text(context.l10n.notConnected)),
       );
       return false;
     }
@@ -339,7 +343,7 @@ class _PollPageState extends ConsumerState<PollPage>
     // Only allow writes for writable function codes (FC01 coils, FC03 holding).
     if (def.functionCode != 1 && def.functionCode != 3) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('This register type is read-only')),
+        SnackBar(content: Text(context.l10n.readOnly)),
       );
       return;
     }
@@ -379,7 +383,7 @@ class _PollPageState extends ConsumerState<PollPage>
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Write failed: $e')),
+          SnackBar(content: Text(context.l10n.writeFailed(e.toString()))),
         );
       }
     }

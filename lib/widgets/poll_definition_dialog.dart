@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../l10n/l10n.dart';
 import '../models/poll_definition.dart';
 
 class PollDefinitionDialog extends StatefulWidget {
@@ -30,13 +31,6 @@ class _PollDefinitionDialogState extends State<PollDefinitionDialog> {
   late final TextEditingController _quantityController;
   late final TextEditingController _intervalController;
   late int _functionCode;
-
-  static const _functionCodes = [
-    (code: 1, label: 'FC01 Read Coils'),
-    (code: 2, label: 'FC02 Read Discrete Inputs'),
-    (code: 3, label: 'FC03 Read Holding Registers'),
-    (code: 4, label: 'FC04 Read Input Registers'),
-  ];
 
   @override
   void initState() {
@@ -69,10 +63,18 @@ class _PollDefinitionDialogState extends State<PollDefinitionDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final isEditing = widget.existing != null;
 
+    final functionCodes = [
+      (code: 1, label: l10n.fc01ReadCoils),
+      (code: 2, label: l10n.fc02ReadDiscreteInputs),
+      (code: 3, label: l10n.fc03ReadHoldingRegisters),
+      (code: 4, label: l10n.fc04ReadInputRegisters),
+    ];
+
     return AlertDialog(
-      title: Text(isEditing ? 'Edit Definition' : 'New Poll Definition'),
+      title: Text(isEditing ? l10n.editPollDefinition : l10n.newPollDefinition),
       content: SingleChildScrollView(
         child: Form(
           key: _formKey,
@@ -81,17 +83,17 @@ class _PollDefinitionDialogState extends State<PollDefinitionDialog> {
             children: [
               TextFormField(
                 controller: _nameController,
-                decoration: const InputDecoration(
-                  labelText: 'Name (optional)',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: l10n.nameOptional,
+                  border: const OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _slaveIdController,
-                decoration: const InputDecoration(
-                  labelText: 'Slave ID',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: l10n.slaveId,
+                  border: const OutlineInputBorder(),
                 ),
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -106,11 +108,11 @@ class _PollDefinitionDialogState extends State<PollDefinitionDialog> {
               const SizedBox(height: 12),
               DropdownButtonFormField<int>(
                 value: _functionCode,
-                decoration: const InputDecoration(
-                  labelText: 'Function Code',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: l10n.functionCode,
+                  border: const OutlineInputBorder(),
                 ),
-                items: _functionCodes
+                items: functionCodes
                     .map((fc) => DropdownMenuItem(
                           value: fc.code,
                           child: Text(fc.label),
@@ -125,9 +127,9 @@ class _PollDefinitionDialogState extends State<PollDefinitionDialog> {
               const SizedBox(height: 12),
               TextFormField(
                 controller: _startAddressController,
-                decoration: const InputDecoration(
-                  labelText: 'Start Address',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: l10n.startAddress,
+                  border: const OutlineInputBorder(),
                 ),
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -143,7 +145,7 @@ class _PollDefinitionDialogState extends State<PollDefinitionDialog> {
               TextFormField(
                 controller: _quantityController,
                 decoration: InputDecoration(
-                  labelText: 'Quantity',
+                  labelText: l10n.quantity,
                   border: const OutlineInputBorder(),
                   helperText: 'Max: $_maxQuantity',
                 ),
@@ -160,9 +162,9 @@ class _PollDefinitionDialogState extends State<PollDefinitionDialog> {
               const SizedBox(height: 12),
               TextFormField(
                 controller: _intervalController,
-                decoration: const InputDecoration(
-                  labelText: 'Poll Interval (ms)',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: l10n.pollInterval,
+                  border: const OutlineInputBorder(),
                 ),
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -181,11 +183,11 @@ class _PollDefinitionDialogState extends State<PollDefinitionDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(l10n.cancel),
         ),
         FilledButton(
           onPressed: _submit,
-          child: Text(isEditing ? 'Update' : 'Add'),
+          child: Text(isEditing ? l10n.update : l10n.add),
         ),
       ],
     );

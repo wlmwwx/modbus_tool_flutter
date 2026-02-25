@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../l10n/l10n.dart';
 import '../models/connection_config.dart';
 import '../models/register_data.dart';
 import '../providers/connection_provider.dart';
@@ -54,6 +55,7 @@ class _SlavePageState extends ConsumerState<SlavePage>
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final slaveState = ref.watch(slaveProvider);
     final connectionState = ref.watch(connectionProvider);
 
@@ -61,7 +63,7 @@ class _SlavePageState extends ConsumerState<SlavePage>
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Slave (Server)'),
+        title: Text(l10n.slaveTitle),
         bottom: slaveState.configs.isEmpty || _tabController == null
             ? null
             : TabBar(
@@ -75,7 +77,7 @@ class _SlavePageState extends ConsumerState<SlavePage>
         actions: [
           IconButton(
             icon: const Icon(Icons.add),
-            tooltip: 'Add slave',
+            tooltip: l10n.addSlave,
             onPressed: _addSlave,
           ),
         ],
@@ -97,15 +99,16 @@ class _SlavePageState extends ConsumerState<SlavePage>
 
   Widget _buildListenStatusBar(
       SlaveState slaveState, ConnectionState connState) {
+    final l10n = context.l10n;
     final isListening = slaveState.isListening;
     final theme = Theme.of(context);
 
     final config = connState.config;
-    final String portInfo;
+    final int portValue;
     if (config != null) {
-      portInfo = 'port ${config.port}';
+      portValue = config.port;
     } else {
-      portInfo = 'port 502';
+      portValue = 502;
     }
 
     return Container(
@@ -123,7 +126,7 @@ class _SlavePageState extends ConsumerState<SlavePage>
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              isListening ? 'Listening on $portInfo' : 'Not listening',
+              isListening ? l10n.listening(portValue) : l10n.notListening,
               style: theme.textTheme.bodySmall?.copyWith(
                 fontFamily: 'monospace',
                 color: isListening ? Colors.green : null,
@@ -143,14 +146,15 @@ class _SlavePageState extends ConsumerState<SlavePage>
   }
 
   Widget _buildDataAreaSelector(SlaveState slaveState) {
+    final l10n = context.l10n;
     return Padding(
       padding: const EdgeInsets.all(8),
       child: SegmentedButton<DataArea>(
-        segments: const [
-          ButtonSegment(value: DataArea.coils, label: Text('Coils')),
-          ButtonSegment(value: DataArea.discreteInputs, label: Text('DI')),
-          ButtonSegment(value: DataArea.inputRegisters, label: Text('IR')),
-          ButtonSegment(value: DataArea.holdingRegisters, label: Text('HR')),
+        segments: [
+          ButtonSegment(value: DataArea.coils, label: Text(l10n.coils)),
+          ButtonSegment(value: DataArea.discreteInputs, label: Text(l10n.discreteInputs)),
+          ButtonSegment(value: DataArea.inputRegisters, label: Text(l10n.inputRegisters)),
+          ButtonSegment(value: DataArea.holdingRegisters, label: Text(l10n.holdingRegisters)),
         ],
         selected: {slaveState.activeDataArea},
         onSelectionChanged: (s) =>
@@ -160,8 +164,9 @@ class _SlavePageState extends ConsumerState<SlavePage>
   }
 
   Widget _buildContent(SlaveState slaveState) {
+    final l10n = context.l10n;
     if (slaveState.configs.isEmpty) {
-      return const Center(child: Text('Tap + to add a slave'));
+      return Center(child: Text(l10n.tapToAddSlave));
     }
 
     final activeConfig = slaveState.configs[slaveState.activeConfigIndex];
@@ -194,18 +199,19 @@ class _SlavePageState extends ConsumerState<SlavePage>
   }
 
   Widget _buildBottomBar(SlaveState slaveState) {
+    final l10n = context.l10n;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       color: Theme.of(context).colorScheme.surfaceContainerLow,
       child: Row(
         children: [
           Text(
-            'Req: ${slaveState.requestCount}',
+            l10n.reqCount(slaveState.requestCount),
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(width: 16),
           Text(
-            'Err: ${slaveState.errorCount}',
+            l10n.errCount(slaveState.errorCount),
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: slaveState.errorCount > 0 ? Colors.red : null,
                 ),
@@ -214,7 +220,7 @@ class _SlavePageState extends ConsumerState<SlavePage>
           FilledButton.icon(
             icon: Icon(
                 slaveState.isListening ? Icons.stop : Icons.play_arrow),
-            label: Text(slaveState.isListening ? 'Stop' : 'Start'),
+            label: Text(slaveState.isListening ? l10n.stopListening : l10n.startListening),
             onPressed:
                 slaveState.isListening ? _stopListening : _startListening,
           ),
@@ -231,10 +237,11 @@ class _SlavePageState extends ConsumerState<SlavePage>
   }
 
   void _startListening() {
+    final l10n = context.l10n;
     final slaveState = ref.read(slaveProvider);
     if (slaveState.configs.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Add at least one slave first')),
+        SnackBar(content: Text(l10n.addSlaveFirst)),
       );
       return;
     }
@@ -251,7 +258,7 @@ class _SlavePageState extends ConsumerState<SlavePage>
       if (serverTransport == null) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Failed to start server transport')),
+            SnackBar(content: Text(l10n.failedToStartServer)),
           );
         }
         return;
@@ -264,7 +271,7 @@ class _SlavePageState extends ConsumerState<SlavePage>
     }).catchError((e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Start failed: $e')),
+          SnackBar(content: Text(l10n.startFailed(e.toString()))),
         );
       }
     });
@@ -277,6 +284,7 @@ class _SlavePageState extends ConsumerState<SlavePage>
 
   void _editRegister(
       String configId, DataArea area, int index, RegisterValue reg) {
+    final l10n = context.l10n;
     if (area == DataArea.coils || area == DataArea.discreteInputs) {
       // Toggle boolean value
       ref.read(slaveProvider.notifier).setRegisterValue(
@@ -293,20 +301,20 @@ class _SlavePageState extends ConsumerState<SlavePage>
           final controller =
               TextEditingController(text: reg.rawValue.toString());
           return AlertDialog(
-            title: Text('Edit Register ${reg.address}'),
+            title: Text(l10n.editRegister(reg.address)),
             content: TextField(
               controller: controller,
               keyboardType: TextInputType.number,
               autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'Value',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: l10n.value,
+                border: const OutlineInputBorder(),
               ),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('Cancel'),
+                child: Text(l10n.cancel),
               ),
               FilledButton(
                 onPressed: () {
@@ -319,7 +327,7 @@ class _SlavePageState extends ConsumerState<SlavePage>
                       );
                   Navigator.pop(ctx);
                 },
-                child: const Text('Set'),
+                child: Text(l10n.set),
               ),
             ],
           );

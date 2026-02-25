@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../l10n/l10n.dart';
 import '../models/connection_config.dart';
 import '../providers/connection_provider.dart';
 
@@ -9,6 +10,7 @@ class ConnectionStatusBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final connState = ref.watch(connectionProvider);
     final theme = Theme.of(context);
 
@@ -49,7 +51,7 @@ class ConnectionStatusBar extends ConsumerWidget {
       }
     } else {
       typeIcon = Icons.link_off;
-      connectionInfo = 'Not configured';
+      connectionInfo = l10n.notConfigured;
     }
 
     return Container(

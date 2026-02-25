@@ -2,6 +2,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../l10n/l10n.dart';
 import '../providers/chart_provider.dart';
 import '../providers/poll_provider.dart';
 
@@ -10,6 +11,7 @@ class RealtimeChart extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final chartState = ref.watch(chartProvider);
 
     return Column(
@@ -20,9 +22,8 @@ class RealtimeChart extends ConsumerWidget {
             padding: const EdgeInsets.all(16),
             child: chartState.series.isEmpty ||
                     chartState.series.every((s) => s.data.isEmpty)
-                ? const Center(
-                    child:
-                        Text('Add registers to chart and start recording'),
+                ? Center(
+                    child: Text(l10n.addRegisterToChartFirst),
                   )
                 : LineChart(_buildChartData(chartState)),
           ),
@@ -140,6 +141,7 @@ class RealtimeChart extends ConsumerWidget {
 
   Widget _buildControls(
       BuildContext context, WidgetRef ref, ChartState state) {
+    final l10n = context.l10n;
     return Padding(
       padding: const EdgeInsets.all(8),
       child: Row(
@@ -148,7 +150,7 @@ class RealtimeChart extends ConsumerWidget {
             icon: Icon(state.isRecording
                 ? Icons.stop
                 : Icons.fiber_manual_record),
-            label: Text(state.isRecording ? 'Stop' : 'Record'),
+            label: Text(state.isRecording ? l10n.stop : l10n.record),
             onPressed: () {
               if (state.isRecording) {
                 ref.read(chartProvider.notifier).stopRecording();
@@ -163,7 +165,7 @@ class RealtimeChart extends ConsumerWidget {
           const SizedBox(width: 8),
           TextButton(
             onPressed: () => ref.read(chartProvider.notifier).clearData(),
-            child: const Text('Clear'),
+            child: Text(l10n.clear),
           ),
           const Spacer(),
           // Window size selector
@@ -205,16 +207,17 @@ class ChartPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final chartState = ref.watch(chartProvider);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Real-time Chart'),
+        title: Text(l10n.realtimeChart),
         actions: [
           if (chartState.series.isNotEmpty)
             IconButton(
               icon: const Icon(Icons.delete_sweep),
-              tooltip: 'Remove all series',
+              tooltip: l10n.removeAllSeries,
               onPressed: () {
                 final notifier = ref.read(chartProvider.notifier);
                 for (var i = chartState.series.length - 1; i >= 0; i--) {
@@ -227,20 +230,21 @@ class ChartPage extends ConsumerWidget {
       body: const RealtimeChart(),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _showAddSeriesDialog(context, ref),
-        tooltip: 'Add register to chart',
+        tooltip: l10n.addToChart,
         child: const Icon(Icons.add),
       ),
     );
   }
 
   void _showAddSeriesDialog(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final pollState = ref.read(pollProvider);
     final chartState = ref.read(chartProvider);
 
     if (pollState.definitions.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('No poll definitions available. Add one first.'),
+        SnackBar(
+          content: Text(l10n.noDefinitionsAvailable),
         ),
       );
       return;
@@ -248,7 +252,7 @@ class ChartPage extends ConsumerWidget {
 
     if (chartState.series.length >= 8) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Maximum 8 series reached.')),
+        SnackBar(content: Text(l10n.maxSeriesReached)),
       );
       return;
     }
@@ -259,11 +263,11 @@ class ChartPage extends ConsumerWidget {
         return ListView(
           shrinkWrap: true,
           children: [
-            const Padding(
-              padding: EdgeInsets.all(16),
+            Padding(
+              padding: const EdgeInsets.all(16),
               child: Text(
-                'Select a register to chart',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                l10n.selectRegisterToChart,
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
               ),
             ),
             for (final def in pollState.definitions) ...[
@@ -289,7 +293,7 @@ class ChartPage extends ConsumerWidget {
                   title: Text(
                     def.aliases.length > i && def.aliases[i].isNotEmpty
                         ? def.aliases[i]
-                        : 'Register ${def.startAddress + i}',
+                        : l10n.register(def.startAddress + i),
                   ),
                   onTap: () {
                     final currentState = ref.read(chartProvider);

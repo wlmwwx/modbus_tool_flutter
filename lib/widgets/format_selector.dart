@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
 import '../models/register_data.dart';
 
 class FormatSelector extends StatelessWidget {
@@ -29,6 +30,7 @@ class FormatSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return SafeArea(
       child: SingleChildScrollView(
         child: Column(
@@ -38,29 +40,27 @@ class FormatSelector extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
               child: Text(
-                'Display Format',
+                l10n.displayFormat,
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             ),
             const Divider(),
-            _buildSectionHeader(context, '16-bit'),
-            _buildTile(context, DataFormat.unsigned16, 'Unsigned 16-bit'),
-            _buildTile(context, DataFormat.signed16, 'Signed 16-bit'),
+            _buildSectionHeader(context, l10n.format16bit),
+            _buildTile(context, DataFormat.unsigned16, l10n.unsigned16),
+            _buildTile(context, DataFormat.signed16, l10n.signed16),
             const Divider(),
-            _buildSectionHeader(context, '32-bit'),
-            _buildTile(
-                context, DataFormat.unsigned32be, 'Unsigned 32-bit (BE)'),
-            _buildTile(
-                context, DataFormat.unsigned32le, 'Unsigned 32-bit (LE)'),
-            _buildTile(context, DataFormat.signed32be, 'Signed 32-bit (BE)'),
-            _buildTile(context, DataFormat.signed32le, 'Signed 32-bit (LE)'),
-            _buildTile(context, DataFormat.float32be, 'Float 32-bit (BE)'),
-            _buildTile(context, DataFormat.float32le, 'Float 32-bit (LE)'),
+            _buildSectionHeader(context, l10n.format32bit),
+            _buildTile(context, DataFormat.unsigned32be, l10n.unsigned32be),
+            _buildTile(context, DataFormat.unsigned32le, l10n.unsigned32le),
+            _buildTile(context, DataFormat.signed32be, l10n.signed32be),
+            _buildTile(context, DataFormat.signed32le, l10n.signed32le),
+            _buildTile(context, DataFormat.float32be, l10n.float32be),
+            _buildTile(context, DataFormat.float32le, l10n.float32le),
             const Divider(),
-            _buildSectionHeader(context, 'Other'),
-            _buildTile(context, DataFormat.hex, 'Hexadecimal'),
-            _buildTile(context, DataFormat.binary, 'Binary'),
-            _buildTile(context, DataFormat.ascii, 'ASCII'),
+            _buildSectionHeader(context, l10n.formatOther),
+            _buildTile(context, DataFormat.hex, l10n.hexFormat),
+            _buildTile(context, DataFormat.binary, l10n.binaryFormat),
+            _buildTile(context, DataFormat.ascii, l10n.asciiFormat),
             const SizedBox(height: 8),
           ],
         ),

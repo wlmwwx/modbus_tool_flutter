@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../l10n/l10n.dart';
 import '../models/slave_config.dart';
 
 class SlaveSetupDialog extends StatefulWidget {
@@ -58,10 +59,11 @@ class _SlaveSetupDialogState extends State<SlaveSetupDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final isEditing = widget.existing != null;
 
     return AlertDialog(
-      title: Text(isEditing ? 'Edit Slave' : 'New Slave'),
+      title: Text(isEditing ? l10n.editSlave : l10n.newSlave),
       content: SingleChildScrollView(
         child: Form(
           key: _formKey,
@@ -70,9 +72,9 @@ class _SlaveSetupDialogState extends State<SlaveSetupDialog> {
             children: [
               TextFormField(
                 controller: _slaveIdController,
-                decoration: const InputDecoration(
-                  labelText: 'Slave ID',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: l10n.slaveId,
+                  border: const OutlineInputBorder(),
                 ),
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -87,9 +89,9 @@ class _SlaveSetupDialogState extends State<SlaveSetupDialog> {
               const SizedBox(height: 12),
               TextFormField(
                 controller: _coilCountController,
-                decoration: const InputDecoration(
-                  labelText: 'Coil Count',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: l10n.coilCount,
+                  border: const OutlineInputBorder(),
                 ),
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -104,9 +106,9 @@ class _SlaveSetupDialogState extends State<SlaveSetupDialog> {
               const SizedBox(height: 12),
               TextFormField(
                 controller: _discreteInputCountController,
-                decoration: const InputDecoration(
-                  labelText: 'Discrete Input Count',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: l10n.diCount,
+                  border: const OutlineInputBorder(),
                 ),
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -121,9 +123,9 @@ class _SlaveSetupDialogState extends State<SlaveSetupDialog> {
               const SizedBox(height: 12),
               TextFormField(
                 controller: _inputRegisterCountController,
-                decoration: const InputDecoration(
-                  labelText: 'Input Register Count',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: l10n.irCount,
+                  border: const OutlineInputBorder(),
                 ),
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -138,9 +140,9 @@ class _SlaveSetupDialogState extends State<SlaveSetupDialog> {
               const SizedBox(height: 12),
               TextFormField(
                 controller: _holdingRegisterCountController,
-                decoration: const InputDecoration(
-                  labelText: 'Holding Register Count',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: l10n.hrCount,
+                  border: const OutlineInputBorder(),
                 ),
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -159,11 +161,11 @@ class _SlaveSetupDialogState extends State<SlaveSetupDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(l10n.cancel),
         ),
         FilledButton(
           onPressed: _submit,
-          child: Text(isEditing ? 'Update' : 'Add'),
+          child: Text(isEditing ? l10n.update : l10n.add),
         ),
       ],
     );

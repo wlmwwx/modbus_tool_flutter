@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../l10n/l10n.dart';
 import '../models/log_entry.dart';
 import '../providers/log_provider.dart';
 import '../services/data_export.dart';
@@ -39,6 +40,7 @@ class _LogPageState extends ConsumerState<LogPage> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final entries = ref.watch(filteredLogProvider);
     final logNotifier = ref.read(logProvider.notifier);
     final filter = ref.watch(logFilterProvider);
@@ -52,17 +54,17 @@ class _LogPageState extends ConsumerState<LogPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Communication Log'),
+        title: Text(l10n.logTitle),
         actions: [
           // Export
           IconButton(
             icon: const Icon(Icons.file_download),
-            tooltip: 'Export CSV',
+            tooltip: l10n.exportCsv,
             onPressed: () async {
               final entries = ref.read(filteredLogProvider);
               if (entries.isEmpty) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('No log entries to export')),
+                  SnackBar(content: Text(l10n.noLogEntriesToExport)),
                 );
                 return;
               }
@@ -71,7 +73,7 @@ class _LogPageState extends ConsumerState<LogPage> {
               } catch (e) {
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Export failed: $e')),
+                    SnackBar(content: Text(l10n.exportFailed(e.toString()))),
                   );
                 }
               }
@@ -80,7 +82,7 @@ class _LogPageState extends ConsumerState<LogPage> {
           // Search toggle
           IconButton(
             icon: Icon(_showSearch ? Icons.search_off : Icons.search),
-            tooltip: _showSearch ? 'Hide search' : 'Search',
+            tooltip: _showSearch ? l10n.hideSearch : l10n.search,
             onPressed: () => setState(() {
               _showSearch = !_showSearch;
               if (!_showSearch) {
@@ -91,13 +93,13 @@ class _LogPageState extends ConsumerState<LogPage> {
           // Clear
           IconButton(
             icon: const Icon(Icons.delete_outline),
-            tooltip: 'Clear log',
+            tooltip: l10n.clearLog,
             onPressed: () => ref.read(logProvider.notifier).clear(),
           ),
           // Pause/Resume
           IconButton(
             icon: Icon(logNotifier.isPaused ? Icons.play_arrow : Icons.pause),
-            tooltip: logNotifier.isPaused ? 'Resume logging' : 'Pause logging',
+            tooltip: logNotifier.isPaused ? l10n.resumeLogging : l10n.pauseLogging,
             onPressed: () {
               setState(() {
                 if (logNotifier.isPaused) {
@@ -123,7 +125,7 @@ class _LogPageState extends ConsumerState<LogPage> {
           // Log entries list
           Expanded(
             child: entries.isEmpty
-                ? const Center(child: Text('No log entries'))
+                ? Center(child: Text(l10n.noEntries))
                 : _buildLogList(entries),
           ),
 
@@ -131,7 +133,7 @@ class _LogPageState extends ConsumerState<LogPage> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             child: Text(
-              '${entries.length} entries',
+              l10n.entries(entries.length),
               style: Theme.of(context).textTheme.labelSmall,
             ),
           ),
@@ -141,20 +143,21 @@ class _LogPageState extends ConsumerState<LogPage> {
   }
 
   Widget _buildFilterChips(LogDirection? activeFilter) {
+    final l10n = context.l10n;
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: Row(
         children: [
           FilterChip(
-            label: const Text('All'),
+            label: Text(l10n.all),
             selected: activeFilter == null,
             onSelected: (_) =>
                 ref.read(logFilterProvider.notifier).state = null,
           ),
           const SizedBox(width: 8),
           FilterChip(
-            label: const Text('Tx'),
+            label: Text(l10n.txOnly),
             selected: activeFilter == LogDirection.tx,
             onSelected: (_) =>
                 ref.read(logFilterProvider.notifier).state = LogDirection.tx,
@@ -162,7 +165,7 @@ class _LogPageState extends ConsumerState<LogPage> {
           ),
           const SizedBox(width: 8),
           FilterChip(
-            label: const Text('Rx'),
+            label: Text(l10n.rxOnly),
             selected: activeFilter == LogDirection.rx,
             onSelected: (_) =>
                 ref.read(logFilterProvider.notifier).state = LogDirection.rx,
@@ -170,7 +173,7 @@ class _LogPageState extends ConsumerState<LogPage> {
           ),
           const SizedBox(width: 8),
           FilterChip(
-            label: const Text('Errors'),
+            label: Text(l10n.errorsOnly),
             selected: activeFilter == LogDirection.error,
             onSelected: (_) =>
                 ref.read(logFilterProvider.notifier).state = LogDirection.error,
@@ -182,12 +185,13 @@ class _LogPageState extends ConsumerState<LogPage> {
   }
 
   Widget _buildSearchBar() {
+    final l10n = context.l10n;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: TextField(
         controller: _searchController,
         decoration: InputDecoration(
-          hintText: 'Search hex data or error messages...',
+          hintText: l10n.searchHint,
           prefixIcon: const Icon(Icons.search, size: 20),
           suffixIcon: _searchController.text.isNotEmpty
               ? IconButton(
@@ -209,6 +213,7 @@ class _LogPageState extends ConsumerState<LogPage> {
   }
 
   Widget _buildLogList(List<LogEntry> entries) {
+    final l10n = context.l10n;
     // Apply search filter
     final searchText = _searchController.text.toLowerCase();
     final filtered = searchText.isEmpty
@@ -222,7 +227,7 @@ class _LogPageState extends ConsumerState<LogPage> {
           }).toList();
 
     if (filtered.isEmpty) {
-      return const Center(child: Text('No matching entries'));
+      return Center(child: Text(l10n.noMatchingEntries));
     }
 
     return ListView.builder(

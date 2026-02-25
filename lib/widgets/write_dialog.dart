@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../l10n/l10n.dart';
+
 class WriteResult {
   final int value;
   final bool useMultipleWrite;
@@ -65,14 +67,15 @@ class _WriteDialogState extends State<WriteDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return AlertDialog(
-      title: Text(widget.isCoil ? 'Write Coil' : 'Write Register'),
+      title: Text(widget.isCoil ? l10n.writeCoil : l10n.writeRegister),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Slave ID: ${widget.slaveId}  Address: ${widget.address}',
+            '${l10n.slaveId}: ${widget.slaveId}  ${l10n.address}: ${widget.address}',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   fontFamily: 'monospace',
                 ),
@@ -80,7 +83,7 @@ class _WriteDialogState extends State<WriteDialog> {
           const SizedBox(height: 16),
           if (widget.isCoil) ...[
             SwitchListTile(
-              title: Text(_coilValue ? 'ON' : 'OFF'),
+              title: Text(_coilValue ? l10n.coilOn : l10n.coilOff),
               value: _coilValue,
               onChanged: (v) => setState(() => _coilValue = v),
               contentPadding: EdgeInsets.zero,
@@ -88,9 +91,9 @@ class _WriteDialogState extends State<WriteDialog> {
           ] else ...[
             TextFormField(
               controller: _valueController,
-              decoration: const InputDecoration(
-                labelText: 'Value',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: l10n.value,
+                border: const OutlineInputBorder(),
               ),
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -98,11 +101,11 @@ class _WriteDialogState extends State<WriteDialog> {
             ),
             const SizedBox(height: 12),
             Text(
-              'Write Mode',
+              l10n.writeMode,
               style: Theme.of(context).textTheme.labelMedium,
             ),
             RadioListTile<bool>(
-              title: const Text('FC06 Write Single Register'),
+              title: Text(l10n.writeSingle),
               value: false,
               groupValue: _useMultipleWrite,
               onChanged: (v) {
@@ -112,7 +115,7 @@ class _WriteDialogState extends State<WriteDialog> {
               contentPadding: EdgeInsets.zero,
             ),
             RadioListTile<bool>(
-              title: const Text('FC16 Write Multiple Registers'),
+              title: Text(l10n.writeMultiple),
               value: true,
               groupValue: _useMultipleWrite,
               onChanged: (v) {
@@ -127,11 +130,11 @@ class _WriteDialogState extends State<WriteDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(l10n.cancel),
         ),
         FilledButton(
           onPressed: _submit,
-          child: const Text('Write'),
+          child: Text(l10n.write),
         ),
       ],
     );

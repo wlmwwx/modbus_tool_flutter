@@ -1,6 +1,10 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../services/config_storage.dart';
+
+/// Locale preference. null means system default.
+final localeProvider = StateProvider<Locale?>((ref) => null);
 
 class SettingsState {
   final List<String> profileNames;

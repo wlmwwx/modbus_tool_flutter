@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../l10n/l10n.dart';
 import '../models/connection_config.dart';
 import '../providers/connection_provider.dart';
 import '../transport/ble_transport.dart';
@@ -49,6 +50,7 @@ class _ConnectionFormState extends ConsumerState<ConnectionForm> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final connectionState = ref.watch(connectionProvider);
     final isConnected = connectionState.status == ConnectionStatus.connected;
     final isConnecting = connectionState.status == ConnectionStatus.connecting;
@@ -78,7 +80,7 @@ class _ConnectionFormState extends ConsumerState<ConnectionForm> {
           FilledButton.icon(
             onPressed: isConnecting ? null : (isConnected ? _disconnect : _connect),
             icon: Icon(isConnected ? Icons.link_off : Icons.link),
-            label: Text(isConnected ? 'Disconnect' : 'Connect'),
+            label: Text(isConnected ? l10n.disconnect : l10n.connect),
             style: FilledButton.styleFrom(
               backgroundColor: isConnected ? Colors.red : null,
             ),
@@ -105,23 +107,24 @@ class _ConnectionFormState extends ConsumerState<ConnectionForm> {
   }
 
   Widget _buildNetworkFields(bool disabled) {
+    final l10n = context.l10n;
     return Column(
       children: [
         TextField(
           controller: _hostController,
           enabled: !disabled,
-          decoration: const InputDecoration(
-            labelText: 'Host',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            labelText: l10n.host,
+            border: const OutlineInputBorder(),
           ),
         ),
         const SizedBox(height: 12),
         TextField(
           controller: _portController,
           enabled: !disabled,
-          decoration: const InputDecoration(
-            labelText: 'Port',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            labelText: l10n.port,
+            border: const OutlineInputBorder(),
           ),
           keyboardType: TextInputType.number,
         ),
@@ -129,15 +132,15 @@ class _ConnectionFormState extends ConsumerState<ConnectionForm> {
         TextField(
           controller: _timeoutController,
           enabled: !disabled,
-          decoration: const InputDecoration(
-            labelText: 'Timeout (ms)',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            labelText: l10n.timeout,
+            border: const OutlineInputBorder(),
           ),
           keyboardType: TextInputType.number,
         ),
         const SizedBox(height: 12),
         SwitchListTile(
-          title: const Text('Auto Reconnect'),
+          title: Text(l10n.autoReconnect),
           value: _autoReconnect,
           onChanged: disabled ? null : (v) => setState(() => _autoReconnect = v),
         ),
@@ -146,6 +149,7 @@ class _ConnectionFormState extends ConsumerState<ConnectionForm> {
   }
 
   Widget _buildBleFields(bool disabled) {
+    final l10n = context.l10n;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -159,16 +163,16 @@ class _ConnectionFormState extends ConsumerState<ConnectionForm> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const Icon(Icons.bluetooth_searching),
-          label: Text(_isScanning ? 'Scanning...' : 'Scan for Devices'),
+          label: Text(_isScanning ? l10n.scanning : l10n.scanDevices),
         ),
         const SizedBox(height: 12),
 
         // Device dropdown
         DropdownButtonFormField<String>(
           value: _selectedBleDeviceId,
-          decoration: const InputDecoration(
-            labelText: 'Device',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            labelText: l10n.device,
+            border: const OutlineInputBorder(),
           ),
           items: _scanResults.map((r) {
             final name = r.device.platformName.isNotEmpty
@@ -192,7 +196,7 @@ class _ConnectionFormState extends ConsumerState<ConnectionForm> {
                     }
                   });
                 },
-          hint: const Text('Select a device'),
+          hint: Text(l10n.selectDevice),
         ),
         const SizedBox(height: 12),
 
@@ -200,9 +204,9 @@ class _ConnectionFormState extends ConsumerState<ConnectionForm> {
         TextField(
           controller: _serviceUuidController,
           enabled: !disabled,
-          decoration: const InputDecoration(
-            labelText: 'Service UUID',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            labelText: l10n.serviceUuid,
+            border: const OutlineInputBorder(),
           ),
         ),
         const SizedBox(height: 12),
@@ -211,9 +215,9 @@ class _ConnectionFormState extends ConsumerState<ConnectionForm> {
         TextField(
           controller: _charUuidController,
           enabled: !disabled,
-          decoration: const InputDecoration(
-            labelText: 'Characteristic UUID',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            labelText: l10n.charUuid,
+            border: const OutlineInputBorder(),
           ),
         ),
         const SizedBox(height: 12),
@@ -221,9 +225,9 @@ class _ConnectionFormState extends ConsumerState<ConnectionForm> {
         // Baud Rate
         DropdownButtonFormField<int>(
           value: _bleBaudRate,
-          decoration: const InputDecoration(
-            labelText: 'Baud Rate',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            labelText: l10n.baudRate,
+            border: const OutlineInputBorder(),
           ),
           items: _baudRates
               .map((rate) => DropdownMenuItem(
@@ -243,9 +247,9 @@ class _ConnectionFormState extends ConsumerState<ConnectionForm> {
         TextField(
           controller: _timeoutController,
           enabled: !disabled,
-          decoration: const InputDecoration(
-            labelText: 'Timeout (ms)',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            labelText: l10n.timeout,
+            border: const OutlineInputBorder(),
           ),
           keyboardType: TextInputType.number,
         ),
@@ -254,6 +258,7 @@ class _ConnectionFormState extends ConsumerState<ConnectionForm> {
   }
 
   Widget _buildStatusIndicator(ConnectionState connectionState) {
+    final l10n = context.l10n;
     final Color color;
     final IconData icon;
     final String label;
@@ -263,12 +268,12 @@ class _ConnectionFormState extends ConsumerState<ConnectionForm> {
       case ConnectionStatus.disconnected:
         color = Colors.grey;
         icon = Icons.circle;
-        label = 'Disconnected';
+        label = l10n.disconnected;
         trailing = null;
       case ConnectionStatus.connecting:
         color = Colors.orange;
         icon = Icons.circle;
-        label = 'Connecting...';
+        label = l10n.connecting;
         trailing = const SizedBox(
           width: 16,
           height: 16,
@@ -277,12 +282,12 @@ class _ConnectionFormState extends ConsumerState<ConnectionForm> {
       case ConnectionStatus.connected:
         color = Colors.green;
         icon = Icons.check_circle;
-        label = 'Connected';
+        label = l10n.connected;
         trailing = null;
       case ConnectionStatus.error:
         color = Colors.red;
         icon = Icons.error;
-        label = connectionState.errorMessage ?? 'Error';
+        label = connectionState.errorMessage ?? l10n.connectionError;
         trailing = null;
     }
 

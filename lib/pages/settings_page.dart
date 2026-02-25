@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../l10n/l10n.dart';
 import '../models/connection_config.dart';
 import '../providers/connection_provider.dart';
 import '../providers/poll_provider.dart';
@@ -27,13 +28,16 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final settings = ref.watch(settingsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
+      appBar: AppBar(title: Text(l10n.settingsTitle)),
       body: ListView(
         children: [
           const ConnectionForm(),
+          const Divider(height: 1),
+          _buildLanguageSection(),
           const Divider(height: 1),
           _buildProfileSection(settings),
         ],
@@ -41,14 +45,54 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
   }
 
-  Widget _buildProfileSection(SettingsState settings) {
+  Widget _buildLanguageSection() {
+    final l10n = context.l10n;
+    final locale = ref.watch(localeProvider);
+
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Configuration Profiles',
+            l10n.language,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 8),
+          SegmentedButton<Locale?>(
+            segments: [
+              ButtonSegment(
+                value: null,
+                label: Text(l10n.systemDefault),
+              ),
+              const ButtonSegment(
+                value: Locale('en'),
+                label: Text('English'),
+              ),
+              const ButtonSegment(
+                value: Locale('zh'),
+                label: Text('中文'),
+              ),
+            ],
+            selected: {locale},
+            onSelectionChanged: (selection) {
+              ref.read(localeProvider.notifier).state = selection.first;
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProfileSection(SettingsState settings) {
+    final l10n = context.l10n;
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            l10n.profiles,
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 8),
@@ -56,16 +100,16 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           FilledButton.icon(
             onPressed: _showSaveDialog,
             icon: const Icon(Icons.save),
-            label: const Text('Save Current Config as Profile'),
+            label: Text(l10n.saveProfile),
           ),
           const SizedBox(height: 12),
           if (settings.profileNames.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 16),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
               child: Center(
                 child: Text(
-                  'No saved profiles',
-                  style: TextStyle(color: Colors.grey),
+                  l10n.noSavedProfiles,
+                  style: const TextStyle(color: Colors.grey),
                 ),
               ),
             )
@@ -80,24 +124,25 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   }
 
   Widget _buildProfileTile(String name, {required bool isActive}) {
+    final l10n = context.l10n;
     return ListTile(
       leading: Icon(
         isActive ? Icons.check_circle : Icons.description_outlined,
         color: isActive ? Colors.green : null,
       ),
       title: Text(name),
-      subtitle: isActive ? const Text('Active') : null,
+      subtitle: isActive ? Text(l10n.active) : null,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           IconButton(
             icon: const Icon(Icons.upload),
-            tooltip: 'Load profile',
+            tooltip: l10n.loadProfile,
             onPressed: () => _loadProfile(name),
           ),
           IconButton(
             icon: const Icon(Icons.delete_outline),
-            tooltip: 'Delete profile',
+            tooltip: l10n.deleteProfile,
             onPressed: () => _confirmDelete(name),
           ),
         ],
@@ -106,23 +151,24 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   }
 
   Future<void> _showSaveDialog() async {
+    final l10n = context.l10n;
     final controller = TextEditingController();
     final name = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Save Profile'),
+        title: Text(l10n.saveProfileTitle),
         content: TextField(
           controller: controller,
           autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'Profile name',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            labelText: l10n.profileName,
+            border: const OutlineInputBorder(),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+            child: Text(l10n.cancel),
           ),
           FilledButton(
             onPressed: () {
@@ -131,7 +177,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 Navigator.pop(context, text);
               }
             },
-            child: const Text('Save'),
+            child: Text(l10n.save),
           ),
         ],
       ),
@@ -154,12 +200,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Profile "$name" saved')),
+        SnackBar(content: Text(l10n.profileSaved(name))),
       );
     }
   }
 
   Future<void> _loadProfile(String name) async {
+    final l10n = context.l10n;
     final config =
         await ref.read(settingsProvider.notifier).loadProfile(name);
     if (config == null) return;
@@ -178,26 +225,27 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Profile "$name" loaded')),
+        SnackBar(content: Text(l10n.profileLoaded(name))),
       );
     }
   }
 
   Future<void> _confirmDelete(String name) async {
+    final l10n = context.l10n;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete Profile'),
-        content: Text('Are you sure you want to delete "$name"?'),
+        title: Text(l10n.deleteProfileTitle),
+        content: Text(l10n.confirmDeleteProfile(name)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text(l10n.cancel),
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
+            child: Text(l10n.delete),
           ),
         ],
       ),
@@ -207,7 +255,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       await ref.read(settingsProvider.notifier).deleteProfile(name);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Profile "$name" deleted')),
+          SnackBar(content: Text(l10n.profileDeleted(name))),
         );
       }
     }

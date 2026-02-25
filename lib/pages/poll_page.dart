@@ -11,6 +11,7 @@ import '../widgets/connection_status_bar.dart';
 import '../widgets/format_selector.dart';
 import '../widgets/poll_definition_dialog.dart';
 import '../widgets/register_table.dart';
+import '../widgets/realtime_chart.dart';
 import '../widgets/write_dialog.dart';
 
 class PollPage extends ConsumerStatefulWidget {
@@ -80,6 +81,15 @@ class _PollPageState extends ConsumerState<PollPage>
                 ],
               ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.show_chart),
+            tooltip: 'Real-time chart',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const ChartPage()),
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.add),
             tooltip: 'Add poll definition',

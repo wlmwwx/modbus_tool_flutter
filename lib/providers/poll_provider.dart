@@ -6,6 +6,7 @@ import '../models/poll_definition.dart';
 import '../models/register_data.dart';
 import '../models/log_entry.dart';
 import '../services/modbus_master.dart';
+import 'chart_provider.dart';
 import 'log_provider.dart';
 
 class PollState {
@@ -197,6 +198,9 @@ class PollNotifier extends StateNotifier<PollState> {
           def.id: (state.txCount[def.id] ?? 0) + 1,
         },
       );
+
+      // Feed data to chart provider for real-time plotting.
+      _ref.read(chartProvider.notifier).addDataPoints(state.registerData);
     } catch (e) {
       state = state.copyWith(
         errCount: {

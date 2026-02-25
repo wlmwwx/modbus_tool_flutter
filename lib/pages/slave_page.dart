@@ -4,9 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../l10n/l10n.dart';
 import '../models/connection_config.dart';
 import '../models/register_data.dart';
-import '../providers/connection_provider.dart';
 import '../providers/slave_provider.dart';
-import '../utils/adu_type_helper.dart';
 import '../widgets/format_selector.dart';
 import '../widgets/register_table.dart';
 import '../widgets/slave_setup_dialog.dart';
@@ -21,10 +19,14 @@ class SlavePage extends ConsumerStatefulWidget {
 class _SlavePageState extends ConsumerState<SlavePage>
     with TickerProviderStateMixin {
   TabController? _tabController;
+  final _portController = TextEditingController(text: '502');
+  final _hostController = TextEditingController(text: '0.0.0.0');
 
   @override
   void dispose() {
     _tabController?.dispose();
+    _portController.dispose();
+    _hostController.dispose();
     super.dispose();
   }
 
@@ -57,7 +59,6 @@ class _SlavePageState extends ConsumerState<SlavePage>
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final slaveState = ref.watch(slaveProvider);
-    final connectionState = ref.watch(connectionProvider);
 
     _syncTabController(slaveState.configs.length);
 
@@ -84,8 +85,10 @@ class _SlavePageState extends ConsumerState<SlavePage>
       ),
       body: Column(
         children: [
+          // Server connection config
+          _buildServerConfig(slaveState),
           // Listen status bar
-          _buildListenStatusBar(slaveState, connectionState),
+          _buildListenStatusBar(slaveState),
           // Data area selector
           _buildDataAreaSelector(slaveState),
           // Register table (editable)
@@ -97,19 +100,96 @@ class _SlavePageState extends ConsumerState<SlavePage>
     );
   }
 
-  Widget _buildListenStatusBar(
-      SlaveState slaveState, ConnectionState connState) {
+  Widget _buildServerConfig(SlaveState slaveState) {
+    final l10n = context.l10n;
+    final disabled = slaveState.isListening;
+
+    // Filter out BLE since Slave doesn't support it.
+    final supportedTypes = ConnectionType.values
+        .where((t) => t != ConnectionType.ble)
+        .toList();
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      child: Column(
+        children: [
+          // Protocol type selector
+          SegmentedButton<ConnectionType>(
+            segments: supportedTypes
+                .map((t) => ButtonSegment(
+                      value: t,
+                      label: Text(_typeLabel(t)),
+                    ))
+                .toList(),
+            selected: {slaveState.serverType},
+            onSelectionChanged: disabled
+                ? null
+                : (s) =>
+                    ref.read(slaveProvider.notifier).setServerType(s.first),
+          ),
+          const SizedBox(height: 8),
+          // Host + Port row
+          Row(
+            children: [
+              Expanded(
+                flex: 2,
+                child: TextField(
+                  controller: _hostController,
+                  enabled: !disabled,
+                  decoration: InputDecoration(
+                    labelText: l10n.listenAddress,
+                    border: const OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  onChanged: (v) =>
+                      ref.read(slaveProvider.notifier).setServerHost(v),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextField(
+                  controller: _portController,
+                  enabled: !disabled,
+                  decoration: InputDecoration(
+                    labelText: l10n.listenPort,
+                    border: const OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  keyboardType: TextInputType.number,
+                  onChanged: (v) {
+                    final port = int.tryParse(v);
+                    if (port != null) {
+                      ref.read(slaveProvider.notifier).setServerPort(port);
+                    }
+                  },
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _typeLabel(ConnectionType type) {
+    switch (type) {
+      case ConnectionType.tcp:
+        return 'TCP';
+      case ConnectionType.udp:
+        return 'UDP';
+      case ConnectionType.rtuOverTcp:
+        return 'RTU/TCP';
+      case ConnectionType.rtuOverUdp:
+        return 'RTU/UDP';
+      case ConnectionType.ble:
+        return 'BLE';
+    }
+  }
+
+  Widget _buildListenStatusBar(SlaveState slaveState) {
     final l10n = context.l10n;
     final isListening = slaveState.isListening;
     final theme = Theme.of(context);
-
-    final config = connState.config;
-    final int portValue;
-    if (config != null) {
-      portValue = config.port;
-    } else {
-      portValue = 502;
-    }
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -126,16 +206,18 @@ class _SlavePageState extends ConsumerState<SlavePage>
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              isListening ? l10n.listening(portValue) : l10n.notListening,
+              isListening
+                  ? l10n.listening(slaveState.serverPort)
+                  : l10n.notListening,
               style: theme.textTheme.bodySmall?.copyWith(
                 fontFamily: 'monospace',
                 color: isListening ? Colors.green : null,
               ),
             ),
           ),
-          if (isListening && config != null)
+          if (isListening)
             Text(
-              config.type.name.toUpperCase(),
+              _typeLabel(slaveState.serverType).toUpperCase(),
               style: theme.textTheme.labelSmall?.copyWith(
                 fontFamily: 'monospace',
               ),
@@ -246,29 +328,7 @@ class _SlavePageState extends ConsumerState<SlavePage>
       return;
     }
 
-    final connState = ref.read(connectionProvider);
-    final config =
-        connState.config ?? const ConnectionConfig(type: ConnectionType.tcp);
-    final aduType = aduTypeFromConnectionType(config.type);
-
-    // Create the server transport via connection provider.
-    ref.read(connectionProvider.notifier).startAsServer(config).then((_) {
-      final serverTransport =
-          ref.read(connectionProvider.notifier).serverTransport;
-      if (serverTransport == null) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(l10n.failedToStartServer)),
-          );
-        }
-        return;
-      }
-      // Start slave processing on the already-started transport.
-      ref.read(slaveProvider.notifier).startProcessing(
-            serverTransport: serverTransport,
-            aduType: aduType,
-          );
-    }).catchError((e) {
+    ref.read(slaveProvider.notifier).startListening().catchError((e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(l10n.startFailed(e.toString()))),
@@ -279,7 +339,6 @@ class _SlavePageState extends ConsumerState<SlavePage>
 
   Future<void> _stopListening() async {
     await ref.read(slaveProvider.notifier).stopListening();
-    await ref.read(connectionProvider.notifier).disconnect();
   }
 
   void _editRegister(

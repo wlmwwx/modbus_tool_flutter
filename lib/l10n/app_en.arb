@@ -174,5 +174,9 @@
   "selectDevice": "Select a device",
   "device": "Device",
   "register": "Register {address}",
-  "@register": { "placeholders": { "address": { "type": "int" } } }
+  "@register": { "placeholders": { "address": { "type": "int" } } },
+  "listenAddress": "Listen Address",
+  "listenPort": "Listen Port",
+  "protocol": "Protocol",
+  "bleSlaveNotSupported": "BLE Slave mode is not supported"
 }

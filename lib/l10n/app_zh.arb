@@ -160,5 +160,9 @@
   "hideSearch": "隐藏搜索",
   "selectDevice": "选择设备",
   "device": "设备",
-  "register": "寄存器 {address}"
+  "register": "寄存器 {address}",
+  "listenAddress": "监听地址",
+  "listenPort": "监听端口",
+  "protocol": "协议",
+  "bleSlaveNotSupported": "BLE 从站模式不支持"
 }

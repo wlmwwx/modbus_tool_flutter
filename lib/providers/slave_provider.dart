@@ -1,11 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../models/connection_config.dart';
 import '../models/slave_config.dart';
 import '../models/register_data.dart';
 import '../models/log_entry.dart';
 import '../services/modbus_slave.dart';
 import '../transport/modbus_transport.dart';
-import 'connection_provider.dart';
+import '../transport/tcp_transport.dart';
+import '../transport/udp_transport.dart';
+import '../utils/adu_type_helper.dart';
 import 'log_provider.dart';
 
 class SlaveState {
@@ -18,6 +21,11 @@ class SlaveState {
   final int activeConfigIndex;
   final DataArea activeDataArea;
 
+  /// Slave's own server connection settings (independent of Poll).
+  final ConnectionType serverType;
+  final String serverHost;
+  final int serverPort;
+
   const SlaveState({
     this.configs = const [],
     this.registerData = const {},
@@ -26,6 +34,9 @@ class SlaveState {
     this.errorCount = 0,
     this.activeConfigIndex = 0,
     this.activeDataArea = DataArea.holdingRegisters,
+    this.serverType = ConnectionType.tcp,
+    this.serverHost = '0.0.0.0',
+    this.serverPort = 502,
   });
 
   SlaveState copyWith({
@@ -36,6 +47,9 @@ class SlaveState {
     int? errorCount,
     int? activeConfigIndex,
     DataArea? activeDataArea,
+    ConnectionType? serverType,
+    String? serverHost,
+    int? serverPort,
   }) {
     return SlaveState(
       configs: configs ?? this.configs,
@@ -45,6 +59,9 @@ class SlaveState {
       errorCount: errorCount ?? this.errorCount,
       activeConfigIndex: activeConfigIndex ?? this.activeConfigIndex,
       activeDataArea: activeDataArea ?? this.activeDataArea,
+      serverType: serverType ?? this.serverType,
+      serverHost: serverHost ?? this.serverHost,
+      serverPort: serverPort ?? this.serverPort,
     );
   }
 }
@@ -53,8 +70,24 @@ class SlaveNotifier extends StateNotifier<SlaveState> {
   final Ref _ref;
   final Map<int, ModbusSlave> _slaves = {};
   SlaveServer? _server;
+  ModbusServerTransport? _serverTransport;
 
   SlaveNotifier(this._ref) : super(const SlaveState());
+
+  /// Update the server connection type.
+  void setServerType(ConnectionType type) {
+    state = state.copyWith(serverType: type);
+  }
+
+  /// Update the server listen host.
+  void setServerHost(String host) {
+    state = state.copyWith(serverHost: host);
+  }
+
+  /// Update the server listen port.
+  void setServerPort(int port) {
+    state = state.copyWith(serverPort: port);
+  }
 
   /// Add a new slave config and create the corresponding ModbusSlave.
   void addConfig(SlaveConfig config) {
@@ -98,15 +131,20 @@ class SlaveNotifier extends StateNotifier<SlaveState> {
     );
   }
 
-  /// Start the SlaveServer using the connection provider's server transport.
-  Future<void> startListening({
-    required ModbusServerTransport serverTransport,
-    required TransportConfig transportConfig,
-    AduType aduType = AduType.tcp,
-  }) async {
+  /// Start listening using the Slave's own server config.
+  Future<void> startListening() async {
+    final aduType = aduTypeFromConnectionType(state.serverType);
+
+    _serverTransport = _createServerTransport(state.serverType);
+
+    final transportConfig = TransportConfig(
+      host: state.serverHost,
+      port: state.serverPort,
+    );
+
     _server = SlaveServer(
       slaves: _slaves,
-      serverTransport: serverTransport,
+      serverTransport: _serverTransport!,
       aduType: aduType,
     );
 
@@ -124,6 +162,7 @@ class SlaveNotifier extends StateNotifier<SlaveState> {
     required ModbusServerTransport serverTransport,
     AduType aduType = AduType.tcp,
   }) {
+    _serverTransport = serverTransport;
     _server = SlaveServer(
       slaves: _slaves,
       serverTransport: serverTransport,
@@ -139,10 +178,11 @@ class SlaveNotifier extends StateNotifier<SlaveState> {
     state = state.copyWith(isListening: true);
   }
 
-  /// Stop the SlaveServer.
+  /// Stop the SlaveServer and its transport.
   Future<void> stopListening() async {
     await _server?.stop();
     _server = null;
+    _serverTransport = null;
 
     state = state.copyWith(
       isListening: false,
@@ -302,6 +342,21 @@ class SlaveNotifier extends StateNotifier<SlaveState> {
         configId: {...configData, area: updated},
       },
     );
+  }
+
+  ModbusServerTransport _createServerTransport(ConnectionType type) {
+    switch (type) {
+      case ConnectionType.tcp:
+        return TcpServerTransport();
+      case ConnectionType.udp:
+        return UdpServerTransport();
+      case ConnectionType.rtuOverTcp:
+        return TcpServerTransport(); // RTU framing handled by SlaveServer
+      case ConnectionType.rtuOverUdp:
+        return UdpServerTransport();
+      case ConnectionType.ble:
+        throw UnsupportedError('BLE Slave mode not supported');
+    }
   }
 
   @override

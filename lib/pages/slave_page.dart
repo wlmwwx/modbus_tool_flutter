@@ -1,13 +1,354 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class SlavePage extends StatelessWidget {
+import '../models/connection_config.dart';
+import '../models/register_data.dart';
+import '../providers/connection_provider.dart';
+import '../providers/slave_provider.dart';
+import '../services/modbus_master.dart' show AduType;
+import '../widgets/format_selector.dart';
+import '../widgets/register_table.dart';
+import '../widgets/slave_setup_dialog.dart';
+
+class SlavePage extends ConsumerStatefulWidget {
   const SlavePage({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Slave (Server)')),
-      body: const Center(child: Text('Slave Page')),
+  ConsumerState<SlavePage> createState() => _SlavePageState();
+}
+
+class _SlavePageState extends ConsumerState<SlavePage>
+    with TickerProviderStateMixin {
+  TabController? _tabController;
+
+  @override
+  void dispose() {
+    _tabController?.dispose();
+    super.dispose();
+  }
+
+  void _syncTabController(int length) {
+    if (_tabController != null && _tabController!.length == length) return;
+
+    final previousIndex = _tabController?.index ?? 0;
+    _tabController?.dispose();
+
+    if (length == 0) {
+      _tabController = null;
+      return;
+    }
+
+    _tabController = TabController(
+      length: length,
+      vsync: this,
+      initialIndex: previousIndex.clamp(0, length - 1),
     );
+    _tabController!.addListener(() {
+      if (!_tabController!.indexIsChanging) {
+        ref.read(slaveProvider.notifier).setActiveConfig(
+              _tabController!.index,
+            );
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final slaveState = ref.watch(slaveProvider);
+    final connectionState = ref.watch(connectionProvider);
+
+    _syncTabController(slaveState.configs.length);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Slave (Server)'),
+        bottom: slaveState.configs.isEmpty || _tabController == null
+            ? null
+            : TabBar(
+                controller: _tabController,
+                isScrollable: true,
+                tabs: [
+                  for (final config in slaveState.configs)
+                    Tab(text: 'ID: ${config.slaveId}'),
+                ],
+              ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.add),
+            tooltip: 'Add slave',
+            onPressed: _addSlave,
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          // Listen status bar
+          _buildListenStatusBar(slaveState, connectionState),
+          // Data area selector
+          _buildDataAreaSelector(slaveState),
+          // Register table (editable)
+          Expanded(child: _buildContent(slaveState)),
+          // Bottom bar with stats and start/stop button
+          _buildBottomBar(slaveState),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildListenStatusBar(
+      SlaveState slaveState, ConnectionState connState) {
+    final isListening = slaveState.isListening;
+    final theme = Theme.of(context);
+
+    final config = connState.config;
+    final String portInfo;
+    if (config != null) {
+      portInfo = 'port ${config.port}';
+    } else {
+      portInfo = 'port 502';
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      color: isListening
+          ? Colors.green.withValues(alpha: 0.1)
+          : theme.colorScheme.surfaceContainerHighest,
+      child: Row(
+        children: [
+          Icon(
+            isListening ? Icons.wifi_tethering : Icons.wifi_tethering_off,
+            size: 18,
+            color: isListening ? Colors.green : Colors.grey,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              isListening ? 'Listening on $portInfo' : 'Not listening',
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontFamily: 'monospace',
+                color: isListening ? Colors.green : null,
+              ),
+            ),
+          ),
+          if (isListening && config != null)
+            Text(
+              config.type.name.toUpperCase(),
+              style: theme.textTheme.labelSmall?.copyWith(
+                fontFamily: 'monospace',
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDataAreaSelector(SlaveState slaveState) {
+    return Padding(
+      padding: const EdgeInsets.all(8),
+      child: SegmentedButton<DataArea>(
+        segments: const [
+          ButtonSegment(value: DataArea.coils, label: Text('Coils')),
+          ButtonSegment(value: DataArea.discreteInputs, label: Text('DI')),
+          ButtonSegment(value: DataArea.inputRegisters, label: Text('IR')),
+          ButtonSegment(value: DataArea.holdingRegisters, label: Text('HR')),
+        ],
+        selected: {slaveState.activeDataArea},
+        onSelectionChanged: (s) =>
+            ref.read(slaveProvider.notifier).setActiveDataArea(s.first),
+      ),
+    );
+  }
+
+  Widget _buildContent(SlaveState slaveState) {
+    if (slaveState.configs.isEmpty) {
+      return const Center(child: Text('Tap + to add a slave'));
+    }
+
+    final activeConfig = slaveState.configs[slaveState.activeConfigIndex];
+    final areaData = slaveState.registerData[activeConfig.id];
+    final registers = areaData?[slaveState.activeDataArea] ?? [];
+    final prefix = _getPrefix(slaveState.activeDataArea);
+
+    return RegisterTable(
+      registers: registers,
+      editable: true,
+      addressPrefix: prefix,
+      onTap: (index) => _editRegister(
+        activeConfig.id,
+        slaveState.activeDataArea,
+        index,
+        registers[index],
+      ),
+      onLongPress: (index) {
+        if (index < registers.length) {
+          FormatSelector.show(
+            context,
+            currentFormat: registers[index].format,
+            onFormatChanged: (f) => ref
+                .read(slaveProvider.notifier)
+                .updateFormat(activeConfig.id, slaveState.activeDataArea, index, f),
+          );
+        }
+      },
+    );
+  }
+
+  Widget _buildBottomBar(SlaveState slaveState) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      child: Row(
+        children: [
+          Text(
+            'Req: ${slaveState.requestCount}',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(width: 16),
+          Text(
+            'Err: ${slaveState.errorCount}',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: slaveState.errorCount > 0 ? Colors.red : null,
+                ),
+          ),
+          const Spacer(),
+          FilledButton.icon(
+            icon: Icon(
+                slaveState.isListening ? Icons.stop : Icons.play_arrow),
+            label: Text(slaveState.isListening ? 'Stop' : 'Start'),
+            onPressed:
+                slaveState.isListening ? _stopListening : _startListening,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _addSlave() async {
+    final config = await SlaveSetupDialog.show(context);
+    if (config != null) {
+      ref.read(slaveProvider.notifier).addConfig(config);
+    }
+  }
+
+  void _startListening() {
+    final slaveState = ref.read(slaveProvider);
+    if (slaveState.configs.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Add at least one slave first')),
+      );
+      return;
+    }
+
+    final connState = ref.read(connectionProvider);
+    final config =
+        connState.config ?? const ConnectionConfig(type: ConnectionType.tcp);
+    final aduType = _getAduType(config.type);
+
+    // Create the server transport via connection provider.
+    ref.read(connectionProvider.notifier).startAsServer(config).then((_) {
+      final serverTransport =
+          ref.read(connectionProvider.notifier).serverTransport;
+      if (serverTransport == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Failed to start server transport')),
+          );
+        }
+        return;
+      }
+      // Start slave processing on the already-started transport.
+      ref.read(slaveProvider.notifier).startProcessing(
+            serverTransport: serverTransport,
+            aduType: aduType,
+          );
+    }).catchError((e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Start failed: $e')),
+        );
+      }
+    });
+  }
+
+  Future<void> _stopListening() async {
+    await ref.read(slaveProvider.notifier).stopListening();
+    await ref.read(connectionProvider.notifier).disconnect();
+  }
+
+  void _editRegister(
+      String configId, DataArea area, int index, RegisterValue reg) {
+    if (area == DataArea.coils || area == DataArea.discreteInputs) {
+      // Toggle boolean value
+      ref.read(slaveProvider.notifier).setRegisterValue(
+            configId: configId,
+            area: area,
+            address: reg.address,
+            value: reg.rawValue == 0 ? 1 : 0,
+          );
+    } else {
+      // Show edit dialog for register value
+      showDialog(
+        context: context,
+        builder: (ctx) {
+          final controller =
+              TextEditingController(text: reg.rawValue.toString());
+          return AlertDialog(
+            title: Text('Edit Register ${reg.address}'),
+            content: TextField(
+              controller: controller,
+              keyboardType: TextInputType.number,
+              autofocus: true,
+              decoration: const InputDecoration(
+                labelText: 'Value',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  final value = int.tryParse(controller.text) ?? 0;
+                  ref.read(slaveProvider.notifier).setRegisterValue(
+                        configId: configId,
+                        area: area,
+                        address: reg.address,
+                        value: value,
+                      );
+                  Navigator.pop(ctx);
+                },
+                child: const Text('Set'),
+              ),
+            ],
+          );
+        },
+      );
+    }
+  }
+
+  AduType _getAduType(ConnectionType? type) {
+    switch (type) {
+      case ConnectionType.rtuOverTcp:
+      case ConnectionType.rtuOverUdp:
+      case ConnectionType.ble:
+        return AduType.rtu;
+      default:
+        return AduType.tcp;
+    }
+  }
+
+  String _getPrefix(DataArea area) {
+    switch (area) {
+      case DataArea.coils:
+        return '0';
+      case DataArea.discreteInputs:
+        return '1';
+      case DataArea.inputRegisters:
+        return '3';
+      case DataArea.holdingRegisters:
+        return '4';
+    }
   }
 }

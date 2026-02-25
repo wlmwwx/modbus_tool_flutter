@@ -284,6 +284,12 @@ class SlaveServer {
     _requestSubscription = serverTransport.onRequest.listen(_handleRequest);
   }
 
+  /// Subscribe to an already-started transport without calling start again.
+  void startProcessing() {
+    _requestSubscription?.cancel();
+    _requestSubscription = serverTransport.onRequest.listen(_handleRequest);
+  }
+
   void _handleRequest((String clientId, Uint8List data) request) {
     final (clientId, rawData) = request;
     requestCount++;

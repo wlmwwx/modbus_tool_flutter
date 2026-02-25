@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/log_entry.dart';
 import '../providers/log_provider.dart';
+import '../services/data_export.dart';
 
 class LogPage extends ConsumerStatefulWidget {
   const LogPage({super.key});
@@ -53,6 +54,29 @@ class _LogPageState extends ConsumerState<LogPage> {
       appBar: AppBar(
         title: const Text('Communication Log'),
         actions: [
+          // Export
+          IconButton(
+            icon: const Icon(Icons.file_download),
+            tooltip: 'Export CSV',
+            onPressed: () async {
+              final entries = ref.read(filteredLogProvider);
+              if (entries.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('No log entries to export')),
+                );
+                return;
+              }
+              try {
+                await DataExport.exportLog(entries);
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Export failed: $e')),
+                  );
+                }
+              }
+            },
+          ),
           // Search toggle
           IconButton(
             icon: Icon(_showSearch ? Icons.search_off : Icons.search),

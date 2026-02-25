@@ -13,6 +13,7 @@ import '../widgets/poll_definition_dialog.dart';
 import '../widgets/register_table.dart';
 import '../widgets/realtime_chart.dart';
 import '../widgets/write_dialog.dart';
+import '../services/data_export.dart';
 
 class PollPage extends ConsumerStatefulWidget {
   const PollPage({super.key});
@@ -81,6 +82,11 @@ class _PollPageState extends ConsumerState<PollPage>
                 ],
               ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.file_download),
+            tooltip: 'Export CSV',
+            onPressed: () => _exportCurrentRegisters(),
+          ),
           IconButton(
             icon: const Icon(Icons.show_chart),
             tooltip: 'Real-time chart',
@@ -237,6 +243,39 @@ class _PollPageState extends ConsumerState<PollPage>
   void _startPolling(String defId) {
     if (!_ensureMaster()) return;
     ref.read(pollProvider.notifier).startPolling(defId);
+  }
+
+  Future<void> _exportCurrentRegisters() async {
+    final pollState = ref.read(pollProvider);
+    final definitions = pollState.definitions;
+    if (definitions.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No data to export')),
+      );
+      return;
+    }
+    final activeIndex =
+        pollState.activeDefinitionIndex.clamp(0, definitions.length - 1);
+    final def = definitions[activeIndex];
+    final registers = pollState.registerData[def.id] ?? [];
+    if (registers.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No register data to export')),
+      );
+      return;
+    }
+    try {
+      final title = def.name.isNotEmpty
+          ? def.name
+          : 'slave${def.slaveId}_fc${def.functionCode}';
+      await DataExport.exportSnapshot(registers: registers, title: title);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Export failed: $e')),
+        );
+      }
+    }
   }
 
   void _singleRead(String defId) {

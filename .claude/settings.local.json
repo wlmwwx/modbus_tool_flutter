@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "WebFetch(domain:www.modbustools.com)",
+      "WebSearch",
+      "Bash(which flutter:*)",
+      "Bash(flutter create:*)",
+      "Bash(rsync:*)",
+      "Bash(touch:*)",
+      "Bash(flutter pub:*)",
+      "Bash(git add:*)"
+    ]
+  }
+}

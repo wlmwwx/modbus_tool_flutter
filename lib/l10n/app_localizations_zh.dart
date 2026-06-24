@@ -518,4 +518,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String register(int address) {
     return '寄存器 $address';
   }
+
+  @override
+  String get listenAddress => '监听地址';
+
+  @override
+  String get listenPort => '监听端口';
+
+  @override
+  String get protocol => '协议';
+
+  @override
+  String get bleSlaveNotSupported => 'BLE 从站模式不支持';
 }

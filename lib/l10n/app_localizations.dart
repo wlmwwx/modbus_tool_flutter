@@ -1063,6 +1063,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Register {address}'**
   String register(int address);
+
+  /// No description provided for @listenAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen Address'**
+  String get listenAddress;
+
+  /// No description provided for @listenPort.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen Port'**
+  String get listenPort;
+
+  /// No description provided for @protocol.
+  ///
+  /// In en, this message translates to:
+  /// **'Protocol'**
+  String get protocol;
+
+  /// No description provided for @bleSlaveNotSupported.
+  ///
+  /// In en, this message translates to:
+  /// **'BLE Slave mode is not supported'**
+  String get bleSlaveNotSupported;
 }
 
 class _AppLocalizationsDelegate

@@ -520,4 +520,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String register(int address) {
     return 'Register $address';
   }
+
+  @override
+  String get listenAddress => 'Listen Address';
+
+  @override
+  String get listenPort => 'Listen Port';
+
+  @override
+  String get protocol => 'Protocol';
+
+  @override
+  String get bleSlaveNotSupported => 'BLE Slave mode is not supported';
 }
